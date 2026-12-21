@@ -34,16 +34,23 @@ async function youtube(req, env) {
   let host = "";
   try { host = new URL(link).hostname.replace(/^(www|m)\./, ""); } catch {}
   if (!["youtube.com", "youtu.be"].includes(host)) return new Response("Không phải link YouTube", { status: 400 });
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
-    body: JSON.stringify({ contents: [{ parts: [{ file_data: { file_uri: link } }, { text: PROMPT }] }] }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) return new Response("Lỗi Gemini " + r.status + ": " + (j.error?.message || ""), { status: 502 });
+  const body = JSON.stringify({ contents: [{ parts: [{ file_data: { file_uri: link } }, { text: PROMPT }] }] });
+  let r, j, model;
+  // Model chính bị quá tải thì thử lại, rồi chuyển sang model nhẹ
+  for (model of ["gemini-flash-latest", "gemini-flash-latest", "gemini-flash-lite-latest"]) {
+    r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+      body,
+    });
+    j = await r.json().catch(() => ({}));
+    if (![429, 500, 503].includes(r.status)) break;
+    await new Promise(ok => setTimeout(ok, 3000));
+  }
+  if (!r.ok) return new Response("Lỗi Gemini " + r.status + ": " + (j.error?.message || "") + ([429, 503].includes(r.status) ? " (Đợi vài phút rồi bấm lại.)" : ""), { status: 502 });
   const c = j.candidates?.[0];
   let text = (c?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
   if (!text) return new Response("Gemini không trả về nội dung", { status: 502 });
   if (c.finishReason !== "STOP") text += "\n\n(Cảnh báo: báo cáo có thể bị cắt giữa chừng)";
-  return new Response("# Nguồn: " + link + "\n\n" + text);
+  return new Response("# Nguồn: " + link + "\nModel: " + model + "\n\n" + text);
 }
