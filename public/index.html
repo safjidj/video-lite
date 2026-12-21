@@ -9,7 +9,7 @@ img{max-width:100%}a{display:block;margin:.4rem 0}
 </style>
 <h1>Đọc video cho AI</h1>
 <p>Video 1–5 phút. Với file: ảnh xử lý trên máy bạn, âm thanh gửi lên Cloudflare. Với link YouTube: video do Google Gemini đọc.</p>
-<input id="key" type="password" placeholder="Mật khẩu ứng dụng">
+<input id="key" type="password" placeholder="Mật khẩu (để trống nếu chưa đặt)">
 <input id="file" type="file" accept="video/*">
 <input id="link" type="url" placeholder="Hoặc link YouTube / link file .mp4">
 <select id="lang"><option value="">Tự nhận ngôn ngữ</option><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="ja">日本語</option></select>
@@ -111,8 +111,11 @@ ${lines.join("\n")}
 $("go").onclick=async()=>{
   $("go").disabled=true;$("out").textContent="";
   try{
-    const link=$("link").value.trim();
-    if(/^https:\/\/((www|m)\.)?(youtube\.com|youtu\.be)\//.test(link)){
+    let link=$("link").value.trim();
+    if(/^((www|m)\.)?(youtube\.com|youtu\.be)\//i.test(link)) link="https://"+link;
+    if(/^https?:\/\/([\w-]+\.)*(bing\.com|google\.[a-z.]+|facebook\.com|fb\.watch|tiktok\.com)\//i.test(link)&&!$("file").files[0])
+      throw Error(/bing|google/i.test(new URL(link).hostname)?"Đây là trang tìm kiếm, không phải link video. Hãy mở video trên youtube.com rồi copy link ở đó.":"Chưa đọc được link Facebook/TikTok. Hãy quay màn hình video rồi chọn file.");
+    if(!$("file").files[0]&&/^https?:\/\/((www|m)\.)?(youtube\.com|youtu\.be)\//.test(link)){
       say("Đang đọc video YouTube, có thể mất vài phút");
       const r=await fetch("/api/yt",{method:"POST",headers:{"x-key":$("key").value},body:link});
       const text=await r.text(); if(!r.ok) throw Error(text);

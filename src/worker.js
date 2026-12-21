@@ -2,7 +2,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!["/api/stt", "/api/yt"].includes(url.pathname) || req.method !== "POST") return new Response("Not found", { status: 404 });
-    if (!env.APP_KEY || req.headers.get("x-key") !== env.APP_KEY) return new Response("Sai mật khẩu", { status: 401 });
+    if (env.APP_KEY && req.headers.get("x-key") !== env.APP_KEY) return new Response("Sai mật khẩu", { status: 401 });
     if (url.pathname === "/api/yt") return youtube(req, env);
     const buf = new Uint8Array(await req.arrayBuffer());
     if (buf.length > 1_100_000) return new Response("Đoạn âm thanh quá lớn", { status: 413 });
